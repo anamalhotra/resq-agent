@@ -1,0 +1,26 @@
+{
+  "name": "dogathon-rescue-coordinator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "eve dev",
+    "build": "eve build",
+    "start": "eve start",
+    "seed": "tsx scripts/seed.ts",
+    "ingest": "tsx scripts/ingest.ts",
+    "replay": "tsx scripts/replay.ts",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.12"
+  },
+  "dependencies": {
+    "agentmail": "^0.5.20",
+    "eve": "0.44.3",
+    "svix": "^2.0.0"
+  }
+}

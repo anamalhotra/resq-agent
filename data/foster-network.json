@@ -1,0 +1,66 @@
+[
+  {
+    "key": "sarah",
+    "name": "Sarah Demo",
+    "mobile_number": "+12025550101",
+    "household": { "adults": 2, "children": false, "cats": true, "dogs": false, "yard": false },
+    "preferences": ["small", "young", "crate-trained"],
+    "cannot": ["cat-unsafe", "over-40-lb"]
+  },
+  {
+    "key": "mike",
+    "name": "Mike Demo",
+    "mobile_number": "+12025550102",
+    "household": { "adults": 1, "children": false, "cats": false, "dogs": true, "yard": true },
+    "preferences": ["medium", "adult", "dog-social"],
+    "cannot": ["dog-unsafe"]
+  },
+  {
+    "key": "priya",
+    "name": "Priya Demo",
+    "mobile_number": "+12025550103",
+    "household": { "adults": 2, "children": true, "cats": false, "dogs": false, "yard": true },
+    "preferences": ["small", "adult", "calm"],
+    "cannot": ["kid-unsafe", "over-40-lb"]
+  },
+  {
+    "key": "jordan",
+    "name": "Jordan Demo",
+    "mobile_number": "+12025550104",
+    "household": { "adults": 1, "children": false, "cats": false, "dogs": false, "yard": false },
+    "preferences": ["extra-small", "small", "senior"],
+    "cannot": ["over-30-lb"]
+  },
+  {
+    "key": "alex",
+    "name": "Alex Demo",
+    "mobile_number": "+12025550105",
+    "household": { "adults": 2, "children": false, "cats": false, "dogs": true, "yard": true },
+    "preferences": ["puppy", "medium", "active"],
+    "cannot": ["dog-unsafe"]
+  },
+  {
+    "key": "devon",
+    "name": "Devon Demo",
+    "mobile_number": "+12025550106",
+    "household": { "adults": 1, "children": false, "cats": true, "dogs": false, "yard": false },
+    "preferences": ["extra-small", "small", "adult"],
+    "cannot": ["cat-unsafe", "over-35-lb"]
+  },
+  {
+    "key": "carlos",
+    "name": "Carlos Demo",
+    "mobile_number": "+12025550107",
+    "household": { "adults": 3, "children": false, "cats": false, "dogs": true, "yard": true },
+    "preferences": ["medium", "young", "active"],
+    "cannot": ["dog-unsafe"]
+  },
+  {
+    "key": "sam",
+    "name": "Sam Demo",
+    "mobile_number": "+12025550108",
+    "household": { "adults": 2, "children": true, "cats": false, "dogs": false, "yard": false },
+    "preferences": ["small", "senior", "low-energy"],
+    "cannot": ["kid-unsafe", "over-40-lb"]
+  }
+]

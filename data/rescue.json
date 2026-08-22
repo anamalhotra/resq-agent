@@ -1,0 +1,10 @@
+{
+  "name": "Copper's Dream",
+  "size_ceiling_lb": 40,
+  "max_distance_mi": null,
+  "heartworm_positive": "ask",
+  "medical_budget": "limited",
+  "breed_restrictions": [],
+  "accepts": ["foster"],
+  "channels": ["partner_email", "social_post"]
+}
