@@ -98,3 +98,50 @@ export interface FosterFixture {
   cannot: string[];
   active?: boolean;
 }
+
+export type NewDog = Omit<Dog, "id">;
+
+export interface SeedDogMention {
+  sourceEmail: string;
+  extractionConfidence: "high" | "medium";
+  behavior: {
+    catSafe: "unknown";
+    dogSocial: "unknown";
+    kidSafe: "unknown";
+    houseTrained: "unknown";
+  };
+  dog: NewDog;
+}
+
+export interface ParsedSeedCorpus {
+  sourceMentions: SeedDogMention[];
+  ignoredEmails: string[];
+  placedAnimalIds: string[];
+}
+
+export interface ClaimRecommendation {
+  dog: NewDog;
+  score: number;
+  reasons: string[];
+  flags: string[];
+  fosterKeys: string[];
+}
+
+export interface ClaimListDog {
+  dog: Dog;
+  score: number;
+  reasons: string[];
+  eligibleFosters: string[];
+  matchStatus: "pending" | "approved" | null;
+}
+
+export interface ClaimListSnapshot {
+  sourceMentions: number;
+  behavioralDataPresent: number;
+  canonicalDogs: number;
+  claimable: ClaimListDog[];
+  blocked: ClaimListDog[];
+  placed: ClaimListDog[];
+  pendingMatches: number;
+  approvedMatches: number;
+}

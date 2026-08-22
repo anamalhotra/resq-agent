@@ -3,9 +3,12 @@ import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type {
+  ClaimListDog,
+  ClaimListSnapshot,
   Dog,
   Foster,
   FosterFixture,
+  Match,
   Message,
   Placement,
   RescueProfile,
@@ -178,6 +181,13 @@ export class DemoStore {
     `);
   }
 
+  resetClaimData() {
+    this.#database.exec(`
+      DELETE FROM matches;
+      DELETE FROM dogs;
+    `);
+  }
+
   close() {
     this.#database.close();
   }
@@ -243,6 +253,13 @@ export class DemoStore {
       count: number;
     };
     return row.count;
+  }
+
+  listFosters(): Foster[] {
+    return this.#database
+      .prepare("SELECT * FROM fosters WHERE active = 1 ORDER BY id")
+      .all()
+      .map((row) => this.mapFoster(row));
   }
 
   private mapFoster(row: Record<string, unknown>): Foster {
@@ -319,6 +336,103 @@ export class DemoStore {
       sourceChannel: String(row.source_channel) as Dog["sourceChannel"],
       rescueOnly: Boolean(row.rescue_only),
       status: String(row.status) as Dog["status"],
+    };
+  }
+
+  listDogs(): Dog[] {
+    const rows = this.#database.prepare(`
+      SELECT id FROM dogs
+      ORDER BY CASE urgency WHEN 'deadline' THEN 0 ELSE 1 END, name
+    `).all();
+    return rows.map((row) => this.getDogById(Number(row.id))!);
+  }
+
+  createMatch(input: {
+    dogId: number;
+    fosterId: number;
+    roundId: string;
+    score: number;
+    reasons: string[];
+    status?: Match["status"];
+  }): Match {
+    const timestamp = now();
+    const result = this.#database.prepare(`
+      INSERT INTO matches (
+        dog_id, foster_id, round_id, score, reasons_json, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.dogId,
+      input.fosterId,
+      input.roundId,
+      input.score,
+      JSON.stringify(input.reasons),
+      input.status ?? "pending",
+      timestamp,
+      timestamp,
+    );
+    return {
+      id: asNumber(result.lastInsertRowid),
+      dogId: input.dogId,
+      fosterId: input.fosterId,
+      roundId: input.roundId,
+      score: input.score,
+      reasons: input.reasons,
+      status: input.status ?? "pending",
+    };
+  }
+
+  countMatches(status?: Match["status"]) {
+    const row = status
+      ? this.#database.prepare("SELECT COUNT(*) AS count FROM matches WHERE status = ?").get(status)
+      : this.#database.prepare("SELECT COUNT(*) AS count FROM matches").get();
+    return Number((row as { count: number }).count);
+  }
+
+  approvePendingMatches() {
+    const result = this.#database
+      .prepare("UPDATE matches SET status = 'approved', updated_at = ? WHERE status = 'pending'")
+      .run(now());
+    return Number(result.changes);
+  }
+
+  getClaimListSnapshot(): ClaimListSnapshot {
+    const rows = this.listDogs().map((dog): ClaimListDog => {
+      const matches = this.#database.prepare(`
+        SELECT m.score, m.reasons_json, m.status, f.name AS foster_name
+        FROM matches m JOIN fosters f ON f.id = m.foster_id
+        WHERE m.dog_id = ? ORDER BY m.score DESC, f.name
+      `).all(dog.id);
+      const statuses = new Set(matches.map((row) => String(row.status)));
+      return {
+        dog,
+        score: matches.length ? Number(matches[0].score) : 0,
+        reasons: matches.length
+          ? jsonStrings(String(matches[0].reasons_json))
+          : dog.status === "screened_out"
+            ? [`${dog.weightLb} lb exceeds the 40 lb demo rescue ceiling`]
+            : dog.status === "placed"
+              ? ["Shelter reported placed"]
+              : [],
+        eligibleFosters: matches.map((row) => String(row.foster_name)),
+        matchStatus: statuses.has("pending") ? "pending" : statuses.has("approved") ? "approved" : null,
+      };
+    });
+    const claimable = rows
+      .filter(({ dog }) => dog.status === "available")
+      .sort((a, b) =>
+        Number(b.dog.urgency === "deadline") - Number(a.dog.urgency === "deadline")
+          || b.score - a.score
+          || a.dog.name.localeCompare(b.dog.name),
+      );
+    return {
+      sourceMentions: 14,
+      behavioralDataPresent: 0,
+      canonicalDogs: rows.length,
+      claimable,
+      blocked: rows.filter(({ dog }) => dog.status === "screened_out"),
+      placed: rows.filter(({ dog }) => dog.status === "placed"),
+      pendingMatches: this.countMatches("pending"),
+      approvedMatches: this.countMatches("approved"),
     };
   }
 
