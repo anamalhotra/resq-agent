@@ -85,19 +85,19 @@ test("ingest persists the demo claim list and one approval flips all pending mat
     });
     assert.ok(counts.pendingMatches > 0);
 
-    const before = store.getClaimListSnapshot();
+    const before = store.getDemoPageSnapshot();
     const html = renderDemoPage(before);
     assert.match(html, /14 source dog mentions/i);
     assert.match(html, /Behavioral data present[^<]*0 of 14/i);
     assert.match(html, /Moose/);
     assert.match(html, /Tank/);
-    assert.match(html, /Approve eligible matches/i);
+    assert.match(html, /Approve &amp; text 3 fosters/i);
 
     const approved = store.approvePendingMatches();
     assert.equal(approved, counts.pendingMatches);
     assert.equal(store.countMatches("pending"), 0);
     assert.equal(store.countMatches("approved"), counts.pendingMatches);
-    assert.match(renderDemoPage(store.getClaimListSnapshot()), /Approved for outreach/i);
+    assert.match(renderDemoPage(store.getDemoPageSnapshot()), /Approved · outreach started/i);
   } finally {
     store.close();
     await rm(directory, { recursive: true, force: true });
