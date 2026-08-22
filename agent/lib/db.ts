@@ -5,15 +5,21 @@ import { DatabaseSync } from "node:sqlite";
 import type {
   ClaimListDog,
   ClaimListSnapshot,
+  DemoMatch,
+  DemoPageSnapshot,
   Dog,
+  DogCard,
   Foster,
   FosterFixture,
   Match,
   Message,
+  Observation,
   Placement,
   RescueProfile,
   Thread,
   ThreadMode,
+  Trait,
+  TraitConfidence,
 } from "./types.ts";
 
 function now() {
@@ -248,6 +254,11 @@ export class DemoStore {
     return row ? this.mapFoster(row) : null;
   }
 
+  getFosterByKey(key: string): Foster | null {
+    const row = this.#database.prepare("SELECT * FROM fosters WHERE foster_key = ?").get(key);
+    return row ? this.mapFoster(row) : null;
+  }
+
   countFosters() {
     const row = this.#database.prepare("SELECT COUNT(*) AS count FROM fosters").get() as {
       count: number;
@@ -339,6 +350,13 @@ export class DemoStore {
     };
   }
 
+  getDogByName(name: string): Dog | null {
+    const row = this.#database.prepare("SELECT id FROM dogs WHERE name = ? LIMIT 1").get(name) as
+      | { id: number }
+      | undefined;
+    return row ? this.getDogById(Number(row.id)) : null;
+  }
+
   listDogs(): Dog[] {
     const rows = this.#database.prepare(`
       SELECT id FROM dogs
@@ -393,6 +411,27 @@ export class DemoStore {
       .prepare("UPDATE matches SET status = 'approved', updated_at = ? WHERE status = 'pending'")
       .run(now());
     return Number(result.changes);
+  }
+
+  listDemoMatches(status: Match["status"] = "approved"): DemoMatch[] {
+    const rows = this.#database.prepare(`
+      SELECT m.id, m.dog_id, m.foster_id, m.round_id, m.score, m.reasons_json, m.status
+      FROM matches m
+      JOIN dogs d ON d.id = m.dog_id
+      WHERE m.status = ? AND d.name IN ('Maisie', 'Beans')
+      ORDER BY CASE d.name WHEN 'Maisie' THEN 0 ELSE 1 END, m.score DESC, m.id
+    `).all(status);
+    return rows.map((row) => ({
+      id: Number(row.id),
+      dogId: Number(row.dog_id),
+      fosterId: Number(row.foster_id),
+      roundId: String(row.round_id),
+      score: Number(row.score),
+      reasons: jsonStrings(String(row.reasons_json)),
+      status: String(row.status) as Match["status"],
+      dog: this.getDogById(Number(row.dog_id))!,
+      foster: this.getFosterById(Number(row.foster_id))!,
+    }));
   }
 
   getClaimListSnapshot(): ClaimListSnapshot {
@@ -460,6 +499,40 @@ export class DemoStore {
     return this.getThreadById(asNumber(result.lastInsertRowid))!;
   }
 
+  getThreadByFosterAndRound(fosterId: number, roundId: string): Thread | null {
+    const row = this.#database
+      .prepare("SELECT * FROM threads WHERE foster_id = ? AND round_id = ?")
+      .get(fosterId, roundId);
+    return row ? this.mapThread(row) : null;
+  }
+
+  listThreads(): Thread[] {
+    return this.#database
+      .prepare("SELECT * FROM threads ORDER BY id")
+      .all()
+      .map((row) => this.mapThread(row));
+  }
+
+  updateThread(
+    id: number,
+    input: Partial<Pick<Thread, "mode" | "status" | "dogStatuses">>,
+  ): Thread {
+    const current = this.getThreadById(id);
+    if (!current) throw new Error(`Thread ${id} was not found`);
+    this.#database.prepare(`
+      UPDATE threads
+      SET mode = ?, status = ?, dog_statuses_json = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      input.mode ?? current.mode,
+      input.status ?? current.status,
+      JSON.stringify(input.dogStatuses ?? current.dogStatuses),
+      now(),
+      id,
+    );
+    return this.getThreadById(id)!;
+  }
+
   getThreadById(id: number): Thread | null {
     const row = this.#database.prepare("SELECT * FROM threads WHERE id = ?").get(id);
     return row ? this.mapThread(row) : null;
@@ -514,6 +587,23 @@ export class DemoStore {
     return row ? this.mapPlacement(row) : null;
   }
 
+  getActivePlacementByDogName(name: string): Placement | null {
+    const row = this.#database.prepare(`
+      SELECT p.* FROM placements p
+      JOIN dogs d ON d.id = p.dog_id
+      WHERE d.name = ? AND p.status = 'active'
+      ORDER BY p.id DESC LIMIT 1
+    `).get(name);
+    return row ? this.mapPlacement(row) : null;
+  }
+
+  listActivePlacements(): Placement[] {
+    return this.#database
+      .prepare("SELECT * FROM placements WHERE status = 'active' ORDER BY id")
+      .all()
+      .map((row) => this.mapPlacement(row));
+  }
+
   private mapPlacement(row: Record<string, unknown>): Placement {
     return {
       id: Number(row.id),
@@ -536,6 +626,7 @@ export class DemoStore {
     providerMessageId?: string | null;
     status: Message["status"];
     error?: string | null;
+    createdAt?: string;
   }) {
     const result = this.#database
       .prepare(`
@@ -555,7 +646,7 @@ export class DemoStore {
         input.providerMessageId ?? null,
         input.status,
         input.error ?? null,
-        now(),
+        input.createdAt ?? now(),
       );
     return asNumber(result.lastInsertRowid);
   }
@@ -597,6 +688,145 @@ export class DemoStore {
       count: number;
     };
     return row.count;
+  }
+
+  appendObservation(input: {
+    dogId: number;
+    fosterId: number;
+    placementId?: number | null;
+    messageId?: number | null;
+    quote: string;
+    observedAt: string;
+    traitKey: string;
+    valence: string;
+    directness?: string;
+    kind?: Observation["kind"];
+  }): Observation {
+    const result = this.#database.prepare(`
+      INSERT INTO observations (
+        dog_id, foster_id, placement_id, message_id, quote, observed_at,
+        trait_key, valence, directness, kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.dogId,
+      input.fosterId,
+      input.placementId ?? null,
+      input.messageId ?? null,
+      input.quote,
+      input.observedAt,
+      input.traitKey,
+      input.valence,
+      input.directness ?? "observed",
+      input.kind ?? "trait",
+    );
+    return this.getObservationById(asNumber(result.lastInsertRowid))!;
+  }
+
+  getObservationById(id: number): Observation | null {
+    const row = this.#database.prepare("SELECT * FROM observations WHERE id = ?").get(id);
+    return row ? this.mapObservation(row) : null;
+  }
+
+  listObservationsForDog(dogId: number, kind?: Observation["kind"]): Observation[] {
+    const rows = kind
+      ? this.#database
+          .prepare("SELECT * FROM observations WHERE dog_id = ? AND kind = ? ORDER BY observed_at, id")
+          .all(dogId, kind)
+      : this.#database
+          .prepare("SELECT * FROM observations WHERE dog_id = ? ORDER BY observed_at, id")
+          .all(dogId);
+    return rows.map((row) => this.mapObservation(row));
+  }
+
+  private mapObservation(row: Record<string, unknown>): Observation {
+    return {
+      id: Number(row.id),
+      dogId: Number(row.dog_id),
+      fosterId: Number(row.foster_id),
+      placementId: row.placement_id === null ? null : Number(row.placement_id),
+      messageId: row.message_id === null ? null : Number(row.message_id),
+      quote: String(row.quote),
+      observedAt: String(row.observed_at),
+      traitKey: String(row.trait_key),
+      valence: String(row.valence),
+      directness: String(row.directness),
+      kind: String(row.kind) as Observation["kind"],
+    };
+  }
+
+  upsertTrait(input: {
+    dogId: number;
+    key: string;
+    confidence: TraitConfidence;
+    summary: string;
+  }): Trait {
+    this.#database.prepare(`
+      INSERT INTO traits (dog_id, trait_key, confidence, summary, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(dog_id, trait_key) DO UPDATE SET
+        confidence = excluded.confidence,
+        summary = excluded.summary,
+        updated_at = excluded.updated_at
+    `).run(input.dogId, input.key, input.confidence, input.summary, now());
+    const row = this.#database
+      .prepare("SELECT * FROM traits WHERE dog_id = ? AND trait_key = ?")
+      .get(input.dogId, input.key);
+    return this.mapTrait(row!);
+  }
+
+  listTraitsForDog(dogId: number): Trait[] {
+    return this.#database
+      .prepare("SELECT * FROM traits WHERE dog_id = ? ORDER BY trait_key")
+      .all(dogId)
+      .map((row) => this.mapTrait(row));
+  }
+
+  private mapTrait(row: Record<string, unknown>): Trait {
+    return {
+      id: Number(row.id),
+      dogId: Number(row.dog_id),
+      key: String(row.trait_key),
+      confidence: String(row.confidence) as Trait["confidence"],
+      summary: row.summary === null ? null : String(row.summary),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  getDogCardByName(name: string): DogCard | null {
+    const dog = this.getDogByName(name);
+    const placement = this.getActivePlacementByDogName(name);
+    if (!dog || !placement) return null;
+    const foster = this.getFosterById(placement.fosterId)!;
+    const observations = this.listObservationsForDog(dog.id);
+    const traits = this.listTraitsForDog(dog.id).map((trait) => ({
+      ...trait,
+      observations: observations.filter(
+        ({ kind, traitKey }) => kind === "trait" && traitKey === trait.key,
+      ),
+    }));
+    const known = new Set(traits.map(({ key }) => key));
+    const unknowns = ["cat_compatibility", "kids", "time_alone", "food_guarding"]
+      .filter((key) => !known.has(key));
+    return {
+      dog,
+      foster,
+      placement,
+      traits,
+      marketableMoments: observations.filter(({ kind }) => kind === "marketable"),
+      unknowns,
+    };
+  }
+
+  getDemoPageSnapshot(): DemoPageSnapshot {
+    return {
+      ...this.getClaimListSnapshot(),
+      activity: this.listMessages().slice(-40).reverse(),
+      dogCards: this.listActivePlacements()
+        .map(({ dogId }) => this.getDogById(dogId))
+        .filter((dog): dog is Dog => Boolean(dog))
+        .map(({ name }) => this.getDogCardByName(name))
+        .filter((card): card is DogCard => Boolean(card)),
+    };
   }
 
   setRescueProfile(profile: RescueProfile) {

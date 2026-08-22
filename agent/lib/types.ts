@@ -145,3 +145,51 @@ export interface ClaimListSnapshot {
   pendingMatches: number;
   approvedMatches: number;
 }
+
+export interface DemoMatch extends Match {
+  dog: Dog;
+  foster: Foster;
+}
+
+export interface Observation {
+  id: number;
+  dogId: number;
+  fosterId: number;
+  placementId: number | null;
+  messageId: number | null;
+  quote: string;
+  observedAt: string;
+  traitKey: string;
+  valence: string;
+  directness: string;
+  kind: "trait" | "marketable";
+}
+
+export type TraitConfidence = "single report" | "emerging" | "established" | "contested";
+
+export interface Trait {
+  id: number;
+  dogId: number;
+  key: string;
+  confidence: TraitConfidence;
+  summary: string | null;
+  updatedAt: string;
+}
+
+export interface DogCardTrait extends Trait {
+  observations: Observation[];
+}
+
+export interface DogCard {
+  dog: Dog;
+  foster: Foster;
+  placement: Placement;
+  traits: DogCardTrait[];
+  marketableMoments: Observation[];
+  unknowns: string[];
+}
+
+export interface DemoPageSnapshot extends ClaimListSnapshot {
+  activity: Message[];
+  dogCards: DogCard[];
+}

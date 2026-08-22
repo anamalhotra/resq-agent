@@ -1,0 +1,49 @@
+[
+  {
+    "at": "2026-03-23T20:15:00.000Z",
+    "text": "She slept in her crate all night — no crying. She is obsessed with the squeaky ball.",
+    "observations": [
+      { "traitKey": "crate_tolerance", "valence": "positive" },
+      { "traitKey": "sleep", "valence": "positive" }
+    ],
+    "marketableMoments": ["She is obsessed with the squeaky ball."]
+  },
+  {
+    "at": "2026-03-24T19:10:00.000Z",
+    "text": "Maisie went into her crate on her own after dinner. She had an accident in the dining room.",
+    "observations": [
+      { "traitKey": "crate_tolerance", "valence": "positive" },
+      { "traitKey": "house_training", "valence": "negative" }
+    ]
+  },
+  {
+    "at": "2026-03-25T18:45:00.000Z",
+    "text": "Another calm crate night. There was a second accident in the dining room this morning.",
+    "observations": [
+      { "traitKey": "crate_tolerance", "valence": "positive" },
+      { "traitKey": "house_training", "valence": "negative" }
+    ]
+  },
+  {
+    "at": "2026-03-26T17:30:00.000Z",
+    "text": "She was totally fine with my cat on the couch today.",
+    "observations": [
+      { "traitKey": "cat_compatibility", "valence": "positive" }
+    ]
+  },
+  {
+    "at": "2026-03-28T16:05:00.000Z",
+    "text": "Maisie cornered the cat in the kitchen and barked until I moved her away.",
+    "observations": [
+      { "traitKey": "cat_compatibility", "valence": "negative" }
+    ]
+  },
+  {
+    "at": "2026-03-29T18:20:00.000Z",
+    "text": "She growled at me when I walked past while she was eating from her food bowl.",
+    "observations": [
+      { "traitKey": "food_guarding", "valence": "negative" }
+    ],
+    "redFlag": "food_guarding"
+  }
+]
