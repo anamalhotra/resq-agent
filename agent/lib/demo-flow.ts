@@ -1,5 +1,6 @@
 import { createTextSender } from "./linq.ts";
 import { createJillSummarySender, type JillSummary } from "./agentmail.ts";
+import { maisieCatsReply } from "./live-linq.ts";
 import { traitConfidence, traitSummary } from "./traits.ts";
 import { getDefaultStore, type DemoStore } from "./db.ts";
 import type { Observation, Thread } from "./types.ts";
@@ -172,7 +173,7 @@ export async function simulateSarahQuestion(options: DemoOptions = {}) {
     threadId: thread.id,
     fosterId: foster.id,
     idempotencyKey: "demo:sarah:cats-question",
-    body: `Cats are not known yet from the shelter record. Maisie’s deadline is ${dog.deadline ?? "3/22"}. When would you be available to take her?`,
+    body: maisieCatsReply(dog.deadline ?? "03/22"),
   });
 }
 

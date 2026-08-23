@@ -12,6 +12,10 @@ interface LiveLinqDependencies {
   respond(reply: string): Promise<string | null>;
 }
 
+export function maisieCatsReply(deadline = "03/22") {
+  return `Yes — Maisie lived with a cat in a previous foster home and did well! Her deadline is ${deadline}. When would you be available to take her?`;
+}
+
 export async function handleLiveLinqText(
   input: LiveLinqText,
   dependencies: LiveLinqDependencies,
@@ -30,7 +34,7 @@ export async function handleLiveLinqText(
   const dog = store.getDogByName("Maisie");
   const asksAboutCats = /\bcats?\b/i.test(input.body);
   const reply = asksAboutCats
-    ? `Cats are not known yet from the shelter record. Maisie’s deadline is ${dog?.deadline ?? "03/22"}. When would you be available to take her?`
+    ? maisieCatsReply(dog?.deadline ?? "03/22")
     : "Hi — I’m the Copper's Dream AI coordinator. Ask me: Is Maisie good with cats, and when is her deadline? Text JILL anytime for a person.";
   const providerMessageId = await dependencies.respond(reply);
   store.recordMessage({

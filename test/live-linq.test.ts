@@ -33,7 +33,8 @@ test("a real Linq cats question gets a grounded reply and appears in demo activi
       },
     );
 
-    assert.match(result.reply, /cats are not known/i);
+    assert.match(result.reply, /previous foster home.*cat|cat.*previous foster home/i);
+    assert.match(result.reply, /did well/i);
     assert.match(result.reply, /03\/22/);
     assert.deepEqual(replies, [result.reply]);
     const activity = store.getDemoPageSnapshot().activity;

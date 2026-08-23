@@ -45,7 +45,8 @@ test("one-click demo outreach moves Sarah from question to placement without pro
     assert.ok(firstTexts.every(({ body }) => /Maisie|Duke/.test(body)));
 
     await simulateSarahQuestion({ store, env: {} });
-    assert.match(store.listMessages().at(-1)?.body ?? "", /not known yet/i);
+    assert.match(store.listMessages().at(-1)?.body ?? "", /previous foster home/i);
+    assert.match(store.listMessages().at(-1)?.body ?? "", /did well/i);
     assert.match(store.listMessages().at(-1)?.body ?? "", /3\/22/);
     assert.match(store.listMessages().at(-1)?.body ?? "", /available|take her/i);
 
