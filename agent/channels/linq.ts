@@ -48,7 +48,7 @@ export default linqChannel({
     const dispatch = buildLinqInboundDispatch({
       chatId: ctx.thread.id,
       author: {
-        id: message.author.id,
+        id: message.author.userId,
         fullName: message.author.fullName,
         isBot: message.author.isBot,
       },
@@ -57,7 +57,7 @@ export default linqChannel({
 
     await handleLiveLinqText(
       {
-        from: message.author.id,
+        from: message.author.userId,
         chatId: ctx.thread.id,
         body: message.text,
       },
