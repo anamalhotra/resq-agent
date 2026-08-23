@@ -44,11 +44,17 @@ async function deliver(
     // verified device. Without that explicit override, honor the foster fixture.
     const recipient = env.DEMO_SMS_TO ?? input.to;
     const recipientSuffix = recipient.replace(/\D/g, "").slice(-4);
-    return createTextSender({ store, env })(
-      recipient,
-      input.body,
-      `${input.idempotencyKey}:${recipientSuffix}`,
-    );
+    try {
+      return await createTextSender({ store, env })(
+        recipient,
+        input.body,
+        `${input.idempotencyKey}:${recipientSuffix}`,
+      );
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Linq delivery failed";
+      console.error(`[Resq Agent demo] ${detail}`);
+      return { messageId: null, providerMessageId: null };
+    }
   }
   const messageId = store.recordMessage({
     threadId: input.threadId,
