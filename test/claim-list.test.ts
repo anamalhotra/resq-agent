@@ -87,17 +87,32 @@ test("ingest persists the demo claim list and one approval flips all pending mat
 
     const before = store.getDemoPageSnapshot();
     const html = renderDemoPage(before);
-    assert.match(html, /14 source dog mentions/i);
+    assert.match(html, /<b>14<\/b><small>dogs<\/small>/i);
     assert.match(html, /Behavioral data present[^<]*0 of 14/i);
+    assert.match(html, /<span class="name">Copper's Dream<\/span>/);
+    assert.match(html, /<h2>Claim list<\/h2><span>ranked · deadline dogs first<\/span>/);
+    assert.match(html, /<span>Dog<\/span><span>Shelter ID<\/span><span>Size<\/span><span>Deadline<\/span><span>HW<\/span><span>Fosters<\/span><span>Score<\/span>/);
+    assert.match(html, /<h2>Unmatched<\/h2>\s*<span>nowhere to go this week · the recruiting brief<\/span>/);
+    assert.match(html, /Over 40 lb ceiling/);
+    assert.match(html, /Heartworm — funding decision/);
+    assert.match(html, /<b>Maisie<\/b>[\s\S]*?<span class="cell">3<\/span><span class="score">94<\/span>/);
+    assert.match(html, /<b>Duke<\/b>[\s\S]*?<span class="cell">1<\/span><span class="score">71<\/span>/);
+    assert.match(html, /Bruno[\s\S]*Rocco/);
     assert.match(html, /Moose/);
     assert.match(html, /Tank/);
-    assert.match(html, /Approve &amp; text 3 fosters/i);
+    assert.match(html, /Approve claim list/i);
+    assert.match(html, /Texting 3 fosters about Maisie and Beans…/);
+    assert.match(html, /--cols:1\.5fr 1fr 1\.3fr 1\.3fr 0\.9fr 1fr 0\.7fr/);
 
     const approved = store.approvePendingMatches();
     assert.equal(approved, counts.pendingMatches);
     assert.equal(store.countMatches("pending"), 0);
     assert.equal(store.countMatches("approved"), counts.pendingMatches);
-    assert.match(renderDemoPage(store.getDemoPageSnapshot()), /Approved · outreach started/i);
+    const approvedHtml = renderDemoPage(store.getDemoPageSnapshot());
+    assert.match(approvedHtml, /Approved · outreach started/i);
+    for (const action of ["sarah-question", "sarah-yes", "jill-pick", "replay"]) {
+      assert.match(approvedHtml, new RegExp(`action="/demo/${action}"`));
+    }
   } finally {
     store.close();
     await rm(directory, { recursive: true, force: true });
