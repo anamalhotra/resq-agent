@@ -16,6 +16,13 @@ export function maisieCatsReply(deadline = "03/22") {
   return `Yes — Maisie lived with a cat in a previous foster home and did well! Her deadline is ${deadline}. When would you be available to take her?`;
 }
 
+function availabilityReply(body: string) {
+  const offersToFoster = /\b(?:i can|i could|i'm able to|i am able to)\b.*\b(?:take|foster|pick (?:her )?up)\b/i.test(body);
+  if (!offersToFoster) return null;
+  const timing = body.match(/\b(?:today|tomorrow)(?:\s+(?:morning|afternoon|evening))?\b/i)?.[0];
+  return `Amazing — I’ve recorded that you can take Maisie${timing ? ` ${timing.toLowerCase()}` : ""}. Jill will confirm the placement and pickup details shortly. Text JILL anytime for a person.`;
+}
+
 export async function handleLiveLinqText(
   input: LiveLinqText,
   dependencies: LiveLinqDependencies,
@@ -33,9 +40,9 @@ export async function handleLiveLinqText(
 
   const dog = store.getDogByName("Maisie");
   const asksAboutCats = /\bcats?\b/i.test(input.body);
-  const reply = asksAboutCats
+  const reply = availabilityReply(input.body) ?? (asksAboutCats
     ? maisieCatsReply(dog?.deadline ?? "03/22")
-    : "Hi — I’m the Copper's Dream AI coordinator. Ask me: Is Maisie good with cats, and when is her deadline? Text JILL anytime for a person.";
+    : "Hi — I’m the Copper's Dream AI coordinator. Ask me: Is Maisie good with cats, and when is her deadline? Text JILL anytime for a person.");
   const providerMessageId = await dependencies.respond(reply);
   store.recordMessage({
     channel: "linq",

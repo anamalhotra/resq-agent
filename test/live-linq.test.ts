@@ -49,3 +49,39 @@ test("a real Linq cats question gets a grounded reply and appears in demo activi
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("a foster's availability advances the live Linq placement conversation", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "resq-live-linq-"));
+  const store = new DemoStore(join(directory, "demo.db"));
+  const replies: string[] = [];
+  try {
+    const result = await handleLiveLinqText(
+      {
+        from: "+13023324599",
+        chatId: "linq-chat-1",
+        body: "I can take her tomorrow afternoon",
+      },
+      {
+        store,
+        respond: async (reply) => {
+          replies.push(reply);
+          return "linq-reply-2";
+        },
+      },
+    );
+
+    assert.match(result.reply, /recorded.*tomorrow afternoon/i);
+    assert.match(result.reply, /Jill.*confirm/i);
+    assert.deepEqual(replies, [result.reply]);
+    const activity = store.getDemoPageSnapshot().activity;
+    assert.ok(activity.some(({ direction, body }) =>
+      direction === "inbound" && /tomorrow afternoon/i.test(body)
+    ));
+    assert.ok(activity.some(({ direction, providerMessageId }) =>
+      direction === "outbound" && providerMessageId === "linq-reply-2"
+    ));
+  } finally {
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
