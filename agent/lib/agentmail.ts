@@ -28,10 +28,11 @@ export function createJillSummarySender(options: AgentMailSummaryOptions = {}) {
     }
 
     const client = options.client ?? new AgentMailClient({ apiKey });
+    const idempotencyKey = summary.idempotencyKey?.replace(/[^A-Za-z0-9._~-]/g, "-");
     return client.inboxes.messages.send(
       inboxId!,
       { to: [jillEmail!], subject: summary.subject, text: summary.text },
-      summary.idempotencyKey ? { idempotencyKey: summary.idempotencyKey } : undefined,
+      idempotencyKey ? { idempotencyKey } : undefined,
     );
   };
 }
