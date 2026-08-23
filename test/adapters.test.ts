@@ -11,7 +11,12 @@ import {
   toAgentMailSessionMessage,
 } from "../agent/channels/mail.ts";
 import { DemoStore } from "../agent/lib/db.ts";
-import { createTextSender } from "../agent/lib/linq.ts";
+import { createTextSender, normalizeLinqRecipient } from "../agent/lib/linq.ts";
+
+test("Linq normalizes US sandbox recipients to E.164", () => {
+  assert.equal(normalizeLinqRecipient("302-332-4599"), "+13023324599");
+  assert.equal(normalizeLinqRecipient("+1 (302) 332-4599"), "+13023324599");
+});
 
 async function withStore(run: (store: DemoStore) => Promise<void>) {
   const directory = await mkdtemp(join(tmpdir(), "dogathon-adapter-"));
@@ -32,7 +37,10 @@ test("direct Linq outbound uses the partner v3 payload and idempotency key", asy
       env: { LINQ_API_KEY: "linq-demo-key" },
       fetch: async (input, init) => {
         request = { input: String(input), init };
-        return Response.json({ message_id: "linq-message-1" });
+        return Response.json(
+          { chat: { message: { id: "linq-message-1" } } },
+          { status: 201 },
+        );
       },
     });
 

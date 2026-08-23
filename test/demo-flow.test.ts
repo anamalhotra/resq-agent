@@ -32,6 +32,7 @@ async function withDemo(run: (store: DemoStore) => Promise<void>) {
 
 test("one-click demo outreach moves Sarah from question to placement without providers", async () => {
   await withDemo(async (store) => {
+    const emails: Array<{ subject: string; text: string; idempotencyKey?: string }> = [];
     const result = await approveAndStartDemoRound({ store, env: {} });
 
     assert.ok(result.approvedMatches > 0);
@@ -41,15 +42,27 @@ test("one-click demo outreach moves Sarah from question to placement without pro
     assert.equal(firstTexts.length, 3);
     assert.ok(firstTexts.every(({ status }) => status === "sent"));
     assert.ok(firstTexts.every(({ body }) => /AI coordinator working with Jill/i.test(body)));
-    assert.ok(firstTexts.every(({ body }) => /Maisie|Beans/.test(body)));
+    assert.ok(firstTexts.every(({ body }) => /Maisie|Duke/.test(body)));
 
     await simulateSarahQuestion({ store, env: {} });
     assert.match(store.listMessages().at(-1)?.body ?? "", /not known yet/i);
     assert.match(store.listMessages().at(-1)?.body ?? "", /3\/22/);
     assert.match(store.listMessages().at(-1)?.body ?? "", /available|take her/i);
 
-    await simulateSarahYes({ store, env: {} });
+    await simulateSarahYes({
+      store,
+      env: {},
+      sendJillSummary: async (summary) => {
+        emails.push(summary);
+        return { messageId: "agentmail-message-1", threadId: "agentmail-thread-1" };
+      },
+    });
     assert.match(store.listMessages().findLast(({ body }) => /Jill update/i.test(body))?.body ?? "", /Sarah Demo.*Saturday/i);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0].subject, /Maisie.*Sarah/i);
+    assert.ok(store.listMessages().some(({ channel, providerMessageId }) =>
+      channel === "agentmail" && providerMessageId === "agentmail-message-1"
+    ));
 
     await simulateJillPickSarah({ store, env: {} });
     const placement = store.getActivePlacementByDogName("Maisie");

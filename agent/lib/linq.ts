@@ -19,19 +19,29 @@ interface TextSenderOptions {
   fetch?: typeof globalThis.fetch;
 }
 
+export function normalizeLinqRecipient(value: string) {
+  const recipient = value.trim();
+  if (recipient.includes("@")) return recipient;
+  const digits = recipient.replace(/\D/g, "");
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  return recipient;
+}
+
 export function createTextSender(options: TextSenderOptions = {}): SendText {
   const store = options.store ?? getDefaultStore();
   const env = options.env ?? process.env;
   const fetchImplementation = options.fetch ?? globalThis.fetch;
 
   return async (phone, body, idempotencyKey) => {
-    if (!phone.trim()) throw new Error("Linq recipient phone is required");
+    const recipient = normalizeLinqRecipient(phone);
+    if (!recipient) throw new Error("Linq recipient phone is required");
     if (!body.trim()) throw new Error("Linq message body is required");
 
     const messageId = store.recordMessage({
       channel: "linq",
       direction: "outbound",
-      toAddress: phone,
+      toAddress: recipient,
       body,
       status: "pending",
     });
@@ -49,7 +59,7 @@ export function createTextSender(options: TextSenderOptions = {}): SendText {
           "idempotency-key": idempotencyKey ?? `message:${messageId}`,
         },
         body: JSON.stringify({
-          to: [phone],
+          to: [recipient],
           message: { parts: [{ type: "text", value: body }] },
         }),
       });
@@ -64,8 +74,11 @@ export function createTextSender(options: TextSenderOptions = {}): SendText {
       const payload = (await response.json()) as {
         message_id?: string;
         id?: string;
+        message?: { id?: string };
+        chat?: { message?: { id?: string } };
       };
-      const providerMessageId = payload.message_id ?? payload.id ?? null;
+      const providerMessageId =
+        payload.message_id ?? payload.id ?? payload.message?.id ?? payload.chat?.message?.id ?? null;
       store.updateMessageDelivery(messageId, "sent", providerMessageId);
       return { messageId, providerMessageId };
     } catch (error) {

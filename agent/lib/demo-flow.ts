@@ -1,4 +1,5 @@
 import { createTextSender } from "./linq.ts";
+import { createJillSummarySender, type JillSummary } from "./agentmail.ts";
 import { traitConfidence, traitSummary } from "./traits.ts";
 import { getDefaultStore, type DemoStore } from "./db.ts";
 import type { Observation, Thread } from "./types.ts";
@@ -20,6 +21,10 @@ export interface ReplayEntry {
 interface DemoOptions {
   store?: DemoStore;
   env?: DemoEnvironment;
+  sendJillSummary?: (summary: JillSummary) => Promise<{
+    messageId: string;
+    threadId: string;
+  }>;
 }
 
 async function deliver(
@@ -34,7 +39,15 @@ async function deliver(
   },
 ) {
   if (env.DEMO_TRANSPORT === "linq" && env.LINQ_API_KEY) {
-    return createTextSender({ store, env })(input.to, input.body, input.idempotencyKey);
+    // A Linq sandbox may use DEMO_SMS_TO to route every persona to its one
+    // verified device. Without that explicit override, honor the foster fixture.
+    const recipient = env.DEMO_SMS_TO ?? input.to;
+    const recipientSuffix = recipient.replace(/\D/g, "").slice(-4);
+    return createTextSender({ store, env })(
+      recipient,
+      input.body,
+      `${input.idempotencyKey}:${recipientSuffix}`,
+    );
   }
   const messageId = store.recordMessage({
     threadId: input.threadId,
@@ -48,6 +61,35 @@ async function deliver(
   });
   console.log(`[Resq Agent demo → ${input.to}] ${input.body}`);
   return { messageId, providerMessageId: `demo:${input.idempotencyKey}` };
+}
+
+async function deliverJillEmail(
+  store: DemoStore,
+  env: DemoEnvironment,
+  summary: JillSummary,
+  injectedSender?: DemoOptions["sendJillSummary"],
+) {
+  const configured = env.AGENTMAIL_API_KEY && env.AGENTMAIL_INBOX_ID && env.JILL_EMAIL;
+  const sender = injectedSender ?? (configured ? createJillSummarySender({ env }) : null);
+  if (!sender) return null;
+
+  const messageId = store.recordMessage({
+    channel: "agentmail",
+    direction: "outbound",
+    toAddress: env.JILL_EMAIL ?? "jill-demo",
+    body: `${summary.subject}\n\n${summary.text}`,
+    status: "pending",
+  });
+  try {
+    const result = await sender(summary);
+    store.updateMessageDelivery(messageId, "sent", result.messageId);
+    return result;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "AgentMail delivery failed";
+    store.updateMessageDelivery(messageId, "failed", null, detail);
+    console.error(`[Resq Agent AgentMail] ${detail}`);
+    return null;
+  }
 }
 
 function requiredThread(store: DemoStore, fosterKey: string) {
@@ -72,7 +114,7 @@ export async function approveAndStartDemoRound(options: DemoOptions = {}) {
   const targets = [
     { dog: "Maisie", foster: "sarah" },
     { dog: "Maisie", foster: "priya" },
-    { dog: "Beans", foster: "jordan" },
+    { dog: "Duke", foster: "mike" },
   ];
   const threads: Thread[] = [];
 
@@ -158,11 +200,17 @@ export async function simulateSarahYes(options: DemoOptions = {}) {
     body: "Amazing — I’ve let Jill know you can take Maisie Saturday. I’ll confirm as soon as Jill picks.",
   });
   const jillPhone = env.JILL_PHONE ?? "jill-demo";
-  return deliver(store, env, {
+  const jillText = await deliver(store, env, {
     to: jillPhone,
     idempotencyKey: "demo:jill:sarah-yes",
     body: "Jill update — Maisie: Sarah Demo said yes for Saturday. Priya Demo is still pending. Reply Sarah to place Maisie.",
   });
+  await deliverJillEmail(store, env, {
+    subject: "Maisie: Sarah can foster Saturday",
+    text: "Sarah Demo said yes for Maisie starting Saturday. Priya Demo is still pending. Reply by phone with Sarah to confirm the placement.",
+    idempotencyKey: "demo:jill:sarah-yes-email",
+  }, options.sendJillSummary);
+  return jillText;
 }
 
 export async function simulateJillPickSarah(options: DemoOptions = {}) {

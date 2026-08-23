@@ -418,8 +418,9 @@ export class DemoStore {
       SELECT m.id, m.dog_id, m.foster_id, m.round_id, m.score, m.reasons_json, m.status
       FROM matches m
       JOIN dogs d ON d.id = m.dog_id
-      WHERE m.status = ? AND d.name IN ('Maisie', 'Beans')
-      ORDER BY CASE d.name WHEN 'Maisie' THEN 0 ELSE 1 END, m.score DESC, m.id
+      WHERE m.status = ? AND d.name IN ('Maisie', 'Beans', 'Duke')
+      ORDER BY CASE d.name WHEN 'Maisie' THEN 0 WHEN 'Beans' THEN 1 ELSE 2 END,
+        m.score DESC, m.id
     `).all(status);
     return rows.map((row) => ({
       id: Number(row.id),
