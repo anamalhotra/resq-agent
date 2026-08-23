@@ -4,6 +4,10 @@ Hackathon demo for Copper's Dream: shelter emails become a screened claim list, 
 
 Built with Eve 0.44, AgentMail, Linq, TypeScript, and Node's built-in SQLite.
 
+## Demo video
+
+[Watch the Resq Agent demo](demo/demo.mov).
+
 ## Run the demo
 
 ```bash
