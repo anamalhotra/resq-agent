@@ -3,11 +3,13 @@ import { defineChannel, GET, POST } from "eve/channels";
 import { getDefaultStore } from "../lib/db.ts";
 import {
   approveAndStartDemoRound,
+  replayMaisie,
   simulateJillPickSarah,
   simulateSarahQuestion,
   simulateSarahYes,
+  type ReplayEntry,
 } from "../lib/demo-flow.ts";
-import { runDemoReplay } from "../../scripts/replay.ts";
+import bundledReplay from "../../data/replay-maisie.json" with { type: "json" };
 import type { ClaimListDog, DemoPageSnapshot, DogCard } from "../lib/types.ts";
 
 function escapeHtml(value: unknown) {
@@ -88,7 +90,7 @@ export default defineChannel({
       return new Response(null, { status: 303, headers: { location: "/demo" } });
     }),
     POST("/demo/replay", async () => {
-      await runDemoReplay();
+      await replayMaisie(bundledReplay as ReplayEntry[]);
       return new Response(null, { status: 303, headers: { location: "/demo" } });
     }),
   ],

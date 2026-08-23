@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { replayMaisie, type ReplayEntry } from "../agent/lib/demo-flow.ts";
 import { DemoStore, getDefaultStore } from "../agent/lib/db.ts";
+import bundledReplay from "../data/replay-maisie.json" with { type: "json" };
 import { ingestDemo } from "./ingest.ts";
 import { seedDatabase } from "./seed.ts";
 
@@ -20,9 +21,9 @@ export async function runDemoReplay(options: {
     await seedDatabase({ store, dataDirectory });
     await ingestDemo({ store, dataDirectory });
   }
-  const fixture = JSON.parse(
-    await readFile(join(dataDirectory, "replay-maisie.json"), "utf8"),
-  ) as ReplayEntry[];
+  const fixture = options.dataDirectory
+    ? JSON.parse(await readFile(join(dataDirectory, "replay-maisie.json"), "utf8")) as ReplayEntry[]
+    : bundledReplay as ReplayEntry[];
   return replayMaisie(fixture, { store, env: options.env });
 }
 
