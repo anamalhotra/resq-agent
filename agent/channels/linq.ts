@@ -1,5 +1,7 @@
 import { linqChannel } from "eve/channels/linq";
 
+import { handleLiveLinqText } from "../lib/live-linq.ts";
+
 interface LinqInboundIdentity {
   chatId: string;
   author: {
@@ -42,8 +44,8 @@ export default linqChannel({
       return process.env.LINQ_WEBHOOK_SECRET;
     },
   },
-  onMessage(ctx, message) {
-    return buildLinqInboundDispatch({
+  async onMessage(ctx, message) {
+    const dispatch = buildLinqInboundDispatch({
       chatId: ctx.thread.id,
       author: {
         id: message.author.id,
@@ -51,5 +53,21 @@ export default linqChannel({
         isBot: message.author.isBot,
       },
     });
+    if (!dispatch || !message.text?.trim()) return dispatch;
+
+    await handleLiveLinqText(
+      {
+        from: message.author.id,
+        chatId: ctx.thread.id,
+        body: message.text,
+      },
+      {
+        respond: async (reply) => {
+          const response = await ctx.thread.post(reply);
+          return response?.id ?? null;
+        },
+      },
+    );
+    return null;
   },
 });
